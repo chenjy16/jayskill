@@ -1,0 +1,36 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Python & Node
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+
+# Secrets & local env
+.env
+.env.local
+*.pem
+*.p12
+*secret*.json
+*token*.json
+
+# Media & temporary build artifacts
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+*.m4a
+*.safetensors
+*.pth
+*.pt
+*.onnx
+outputs/
+work/
+_tmp/
+.cache/
