@@ -7,9 +7,11 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A fully local, zero-subscription, commercial-safe industrial video production architecture and **AI Agent Workflow Skill**, engineered and validated for **Apple Silicon 16GB Unified Memory (Mac mini M4)**.
+A fully local, zero-subscription video production architecture and **AI Agent Workflow Skill**, engineered and validated for **Apple Silicon 16GB Unified Memory (Mac mini M4)**.
 
 This repository captures a complete production-tested system for reliably creating **YouTube 4K science & explainer documentaries, technical/hands-on tutorials, 9:16 vertical cinema motion-comics, and Shorts** on a single 16GB Mac. It splits voice synthesis & word-level captions, image generation & transparent cutouts, video subject segmentation & auto-reframe, dynamic video watermark/distraction removal, and native procedural wildlife animation into **5 strictly isolated global CLI workstations**, and packages the orchestration protocol as a standard Agent Skill (`skills/local-video-studio/`) so AI coding assistants can drive the entire pipeline end to end.
+
+An optional sixth workstation, [songStudio](skills/local-video-studio/music-preview.md), supports attended local ACE-Step 1.5 music previews only. Its classification is `CONTROLLED_PREVIEW_ONLY`.
 
 ---
 
@@ -17,12 +19,13 @@ This repository captures a complete production-tested system for reliably creati
 
 - [Core Design Philosophy](#core-design-philosophy)
 - [Global System Architecture](#global-system-architecture)
-- [The Five Global Workstations](#the-five-global-workstations)
+- [Global Workstations](#global-workstations)
   - [1. Voice Studio (`voice-gen` / `voice-server`)](#1-voice-studio-narration-and-word-level-captions)
   - [2. AiImageStudio (`image-gen` / `image-server`)](#2-aiimagestudio-text-to-image-editing-and-transparent-cutouts)
   - [3. SegmentationStudio (`sam2-seg`)](#3-segmentationstudio-video-subject-segmentation-and-916-auto-reframe)
   - [4. WatermarkStudio (`watermark-erase`)](#4-watermarkstudio-dynamic-watermark-and-distraction-removal)
   - [5. WildlifeAnimationStudio (`animation-gen`)](#5-wildlifeanimationstudio-native-c17-procedural-wildlife-animation)
+  - [6. songStudio music previews](#6-songstudio-music-previews)
 - [End-to-End Video Production Workflow](#end-to-end-video-production-workflow)
 - [Agent Skill Installation and Usage](#agent-skill-installation-and-usage)
 - [Repository Structure and Documentation Index](#repository-structure-and-documentation-index)
@@ -34,8 +37,8 @@ This repository captures a complete production-tested system for reliably creati
 
 When running multi-model AI video pipelines on a 16GB Unified Memory Apple Silicon machine, the primary failure mode is rarely raw compute—it is **Metal (`IOAccelerator`) phantom cache retention triggering swap storms**, **tens of gigabytes of duplicated model weights filling the internal boot SSD across projects**, and **Python/PyTorch/MLX dependency collisions**. This architecture eliminates those failures with five non-negotiable engineering rules:
 
-1. **Globalized Tooling, Minimalist Projects**: All 5 heavy inference workstations live on a fast external SSD (e.g., `$STUDIO_ROOT=/Volumes/ssd`) and expose stateless global CLIs via `~/.local/bin/`. Individual video channels and episode repositories contain zero model weights and zero bloated `.venv` directories.
-2. **Short-Lived Subprocess Memory Isolation**: Every heavy model (TTS, Whisper, FLUX/Z-Image, rembg, SAM 2.1, ProPainter) runs inside an isolated short-lived subprocess. When a job finishes, the process exits and **the macOS kernel forcibly reclaims 100% of Metal unified memory** (**0 MB** idle resident footprint).
+1. **Globalized Tooling, Minimalist Projects**: The five core workstations live on a fast external SSD (e.g., `$STUDIO_ROOT=/Volumes/ssd`) and expose stateless global CLIs via `~/.local/bin/`. Individual video channels and episode repositories contain zero model weights and zero bloated `.venv` directories.
+2. **Memory isolation** — Core inference tasks use separate subprocesses. Explicitly stop the music API after an audition and verify shutdown before switching tools. Process checks cannot establish available memory.
 3. **Strict Serial Stage Scheduling**: Never load two large models concurrently on a 16GB machine. Work flows strictly serially as `Voiceover/Alignment → Image Gen/Cutout → Segmentation/Inpainting → Compositing/Render`, with adjacent workstations exchanging standardized file contracts (`WAV` / `JSON` / `SRT` / `FFV1 MKV` / `ProRes 4444` / `MP4`).
 4. **External SSD Cache Isolation**: Environment variables lock `HF_HOME`, `U2NET_HOME`, and all model weight caches inside each workstation's external SSD folder—keeping internal boot disk usage at zero.
 5. **Audio-First Timing + Automated QA Gates**: Lock narration and finish two-pass `-14 LUFS` loudness normalization *before* running word-level Whisper alignment, guaranteeing 1:1 zero-drift audio-caption sync. Pre- and post-render gates block delivery if broken tags, unintended clip repeats, black frames, or missing attributions exist.
@@ -52,20 +55,22 @@ flowchart TB
         Skill["skills/local-video-studio/SKILL.md\n7-Stage State Machine + 16GB Serial Scheduling + QA Hard Gates"]
     end
 
-    subgraph GlobalBin["Global Unified CLI Entrypoints (~/.local/bin/ · 0 MB Idle RAM)"]
+    subgraph GlobalBin["Global Unified CLI Entrypoints (~/.local/bin/)"]
         CLI1["voice-gen / voice-server"]
         CLI2["image-gen / image-server"]
         CLI3["sam2-seg"]
         CLI4["watermark-erase"]
         CLI5["animation-gen"]
+        CLI6["music-gen · CONTROLLED_PREVIEW_ONLY"]
     end
 
-    subgraph Studios["Five Isolated External-SSD Workstations ($STUDIO_ROOT/*)"]
+    subgraph Studios["Five Core Workstations + Optional Music ($STUDIO_ROOT/*)"]
         S1["Voice Studio\nMLX-Audio · Kokoro-82M · Qwen3-TTS\nmlx-whisper · Two-Pass -14 LUFS"]
         S2["AiImageStudio\nmflux FLUX.2 Klein 4B / Z-Image Turbo\nrembg ONNX CoreML Static Cutout"]
         S3["SegmentationStudio\nSAM 2.1 Tiny/Small (MPS fp16)\nDynamic Masks · 9:16 Auto-Reframe · 2.5D Layers"]
         S4["WatermarkStudio\nProPainter (RAFT + Transformer) + LaMa\nCut-Aware Fixed Shot-ROI Inpainting"]
         S5["WildlifeAnimationStudio\nC++17 Multithreaded CPU Rasterizer (v3.1.1)\nPhysical Materials · IK Gait · Contact Solver"]
+        S6["songStudio · ACE-Step 1.5\nAttended previews"]
     end
 
     subgraph Compose["Compositing, Motion Graphics & Delivery Layer"]
@@ -81,6 +86,7 @@ flowchart TB
     CLI3 --> S3
     CLI4 --> S4
     CLI5 --> S5
+    CLI6 -.-> S6
     S3 -- "Stage 1 releases VRAM -> Lossless masks.mkv" --> S4
     S1 --> Remotion & FFmpeg & CapCut
     S2 --> Remotion & CapCut
@@ -92,7 +98,7 @@ flowchart TB
 
 ---
 
-## The Five Global Workstations
+## Global Workstations
 
 ### Resource and Performance Overview (Apple M4 16GB Benchmarks)
 
@@ -103,6 +109,7 @@ flowchart TB
 | **SegmentationStudio** | `sam2-seg` | `PyTorch MPS` + `transformers` (`facebook/sam2.1-hiera-tiny/small`, `fp16`) | Apache-2.0 | ~1.1 GB (incl. weights) | ~0.7–2.7 GB (1080p/4K) | [docs/segmentation-studio.md](docs/segmentation-studio.md) (ZH) |
 | **WatermarkStudio** | `watermark-erase` | `PyTorch MPS` + `ProPainter` (`RAFT` + `RecurrentFlowCompleteNet` + `InpaintGenerator`) + `big-lama.pt` | NTU S-Lab / Apache-2.0 | ~1.1 GB (incl. weights) | ~2.5–4.5 GB (Fixed Shot-ROI) | [docs/watermark-studio.md](docs/watermark-studio.md) (ZH) |
 | **WildlifeAnimationStudio** | `animation-gen` | Native `C++17` multithreaded CPU rasterizer + `FFmpeg` pipe (zero neural weights) | Custom C++ | ~11 MB | < 0.5 GB (CPU only) | [docs/animation-studio.md](docs/animation-studio.md) (ZH) |
+| **songStudio** (optional) | `music-gen` | ACE-Step 1.5 Turbo 2B + 5Hz LM 0.6B | Review rights | Separate install | Headroom unverified | [docs/song-studio.md](docs/song-studio.md) (ZH) |
 
 ---
 
@@ -241,6 +248,18 @@ flowchart TB
 
 ---
 
+### 6. songStudio music previews
+
+**CONTROLLED_PREVIEW_ONLY**. Use the [music tool](skills/local-video-studio/music-preview.md) for an original cue or a new vocal idea based on supplied lyrics and broad style traits. Instrumental and Mandarin previews run 10–30 s, English vocals 10–24 s. Requires a separately installed songStudio V1 CLI. This example only validates the request.
+
+```bash
+python3 skills/local-video-studio/scripts/music_preview.py bgm -d 12 -p "Sparse instrumental piano, brushed drums, clean ending"
+```
+
+The operator starts and stops the server manually and confirms each submission in a foreground terminal. No batches, simultaneous inference, full songs or automatic inclusion in production renders. Duration limits cannot guarantee memory safety. See the [operator guide in Chinese](docs/song-studio.md).
+
+---
+
 ## End-to-End Video Production Workflow
 
 The complete pipeline is codified as a **7-stage gated deterministic state machine** inside [skills/local-video-studio/SKILL.md](skills/local-video-studio/SKILL.md):
@@ -287,7 +306,7 @@ Copy `skills/local-video-studio/` into your video project's `.agents/skills/`, `
 
 ### One-Command Environment Health Check
 
-After installing and setting up your local workstations, run the bundled health-check script to verify all global CLIs, system dependencies, and zero-resident memory state:
+After installing and setting up your local workstations, run the bundled health-check script to list the core tools, optional music entry and known worker processes. This check does not certify available memory.
 
 ```bash
 bash skills/local-video-studio/scripts/studio_doctor.sh
@@ -296,6 +315,7 @@ bash skills/local-video-studio/scripts/studio_doctor.sh
 ### Example Prompts
 
 Once installed, trigger the workflow naturally in conversation:
+- "Use music-gen to prepare a 20-second pop-punk preview from my lyrics. Validate it offline."
 - `"Produce an 8-minute 4K English science documentary using the local video studio workflow—start with topic/footage rights auditing and voiceover."`
 - `"Remove the drifting watermark from this authorized 4K clip, then auto-reframe a 35-second 9:16 vertical Short tracking the main subject."`
 - `"Create a 9:16 vertical dark-cinema historical business breakdown following the 16GB local studio protocol—start with storyboards and narration."`
@@ -316,15 +336,18 @@ jayskill/
 │   ├── ai-image-studio.md                     # AiImageStudio architecture & usage manual
 │   ├── segmentation-studio.md                 # SegmentationStudio (SAM 2.1) architecture & usage manual
 │   ├── watermark-studio.md                    # WatermarkStudio (ProPainter + LaMa) architecture & usage manual
-│   └── animation-studio.md                    # WildlifeAnimationStudio (C++17) architecture & usage manual
+│   ├── animation-studio.md                    # WildlifeAnimationStudio (C++17) architecture & usage manual
+│   └── song-studio.md                         # ACE-Step attended music previews
 └── skills/
     └── local-video-studio/                    # Ready-to-install Agent Skill (in English)
         ├── SKILL.md                           # Main workflow orchestration spec (progressive disclosure entry)
-        ├── tool-routing.md                    # Five-workstation routing matrix, CLI cheatsheet & fallbacks
+        ├── tool-routing.md                    # Workstation routing matrix, CLI cheatsheet & fallbacks
+        ├── music-preview.md                   # Music and lyric preview workflow
         ├── pipeline-blueprints.md             # Full production blueprints for Tracks A / B / C
         ├── quality-gates.md                   # Audio/LUFS/4K/safe-zone/compliance QA checklist
         └── scripts/
-            └── studio_doctor.sh               # One-command global environment & zero-RAM health check
+            ├── music_preview.py               # Validate by default, operator submission only
+            └── studio_doctor.sh               # CLI and process checks
 ```
 
 ---

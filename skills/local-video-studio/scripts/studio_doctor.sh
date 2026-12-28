@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# studio_doctor.sh — Global diagnostic check for the 5 isolated Apple Silicon video workstations.
+# studio_doctor.sh — Global diagnostic check for five video workstations and optional songStudio.
 set -euo pipefail
 
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
@@ -27,7 +27,7 @@ else
 fi
 
 echo ""
-echo "=== 3. Five Global Workstation CLIs ==="
+echo "=== 3. Five Core Workstations ==="
 MISSING=0
 for cli in voice-gen voice-server image-gen image-server sam2-seg watermark-erase animation-gen; do
   if command -v "$cli" >/dev/null 2>&1; then
@@ -40,18 +40,33 @@ for cli in voice-gen voice-server image-gen image-server sam2-seg watermark-eras
 done
 
 echo ""
-echo "=== 4. 16GB Unified Memory Idle Check (Expect 0 Active GPU Workers) ==="
-RESIDUAL="$(pgrep -fl "mlx_audio|mflux|cutout_worker|SegmentationStudio|WatermarkStudio|image-server" 2>/dev/null || true)"
-if [[ -z "$RESIDUAL" ]]; then
-  echo "  [OK] 0 residual AI/Metal worker processes (0 MB idle RAM)"
+echo "=== 4. Optional songStudio (CONTROLLED_PREVIEW_ONLY) ==="
+if [[ -x "$HOME/.local/bin/music-gen" && -f "$HOME/.local/bin/music-gen" ]]; then
+  echo "  [FOUND] music-gen entry present. Validate a request separately before use."
 else
-  echo "  [WARN] Active background workers detected (stop before starting another heavy GPU task):"
-  echo "$RESIDUAL" | sed 's/^/    /'
+  echo "  [OPTIONAL] music-gen missing. Local music previews unavailable."
 fi
 
 echo ""
-if [[ "$MISSING" -eq 0 ]]; then
-  echo "STUDIO_DOCTOR_STATUS=OK (All 5 global workstations linked)"
+echo "=== 5. Known AI worker processes (best effort) ==="
+pattern='mlx_audio|mflux|cutout_worker|SegmentationStudio|WatermarkStudio|image-server|songStudio/scripts/local_api[.]py|acestep-api|acestep[.]api_server'
+if RESIDUAL="$(pgrep -f "$pattern" 2>/dev/null)"; then
+  WORKERS=detected
+  echo "  [WARN] Check these PIDs before starting other heavy tasks:"
+  echo "$RESIDUAL" | sed 's/^/    /'
+elif [[ "$?" -eq 1 ]] && ps -p "$$" -o pid= >/dev/null 2>&1; then
+  WORKERS=no_match
+  echo "  No known worker matched. Confirm other inference is idle manually."
+else
+  WORKERS=unknown
+  echo "  [UNKNOWN] Process telemetry unavailable. Do not assume the system is idle."
+fi
+
+echo ""
+if [[ "$WORKERS" != no_match ]]; then
+  echo "STUDIO_DOCTOR_STATUS=CHECK (workers=$WORKERS, missing core entries=$MISSING; verify manually)"
+elif [[ "$MISSING" -eq 0 ]]; then
+  echo "STUDIO_DOCTOR_STATUS=OK (5 core CLI sets present; no memory safety assessment)"
 else
   echo "STUDIO_DOCTOR_STATUS=PARTIAL ($MISSING CLI entries missing; check \$STUDIO_ROOT=$STUDIO_ROOT)"
 fi

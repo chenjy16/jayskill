@@ -7,9 +7,11 @@
 
 [English](README.md) | **简体中文**
 
-面向 **Apple Silicon 16GB 统一内存（Mac mini M4 验证）** 的全本地、零订阅费、可商用工业化视频生产架构与 **AI Agent 工作流 Skill**。
+面向 **Apple Silicon 16GB 统一内存（Mac mini M4 验证）** 的全本地、零订阅费、视频生产架构与 **AI Agent 工作流 Skill**。
 
 本项目沉淀了一套在单台 16GB Mac 上稳定量产 **YouTube 4K 科普长片、技术/实操讲解片、9:16 竖屏电影漫剧与 Shorts** 的完整工程实践：将语音合成与词级字幕、文生图与透明抠图、视频主体分割与自动跟焦、视频动态去水印、原生过程化动物动画拆分为 **5 套严格隔离的全局 CLI 工作站**，并打包为标准 Agent Skill（`skills/local-video-studio/`），让 AI 编程助手能够端到端调度整条视频生产线。
+
+另提供第六套可选工具 [songStudio](docs/song-studio.md)，用于 ACE-Step 1.5 本地音乐试听。该工具始终为 `CONTROLLED_PREVIEW_ONLY`，不能用于自动生产。
 
 ---
 
@@ -17,12 +19,13 @@
 
 - [核心设计哲学（为什么这样拆）](#核心设计哲学为什么这样拆)
 - [全局系统架构拓扑](#全局系统架构拓扑)
-- [五大全局工作站技术设计与使用说明](#五大全局工作站技术设计与使用说明)
+- [全局工作站技术设计与使用说明](#全局工作站技术设计与使用说明)
   - [1. Voice Studio（voice-gen / voice-server）](#1-voice-studio--配音与词级字幕工作站)
   - [2. AiImageStudio（image-gen / image-server）](#2-aiimagestudio--文生图改图与透明抠图工作站)
   - [3. SegmentationStudio（sam2-seg）](#3-segmentationstudio--视频主体分割与-916-自动跟焦工作站)
   - [4. WatermarkStudio（watermark-erase）](#4-watermarkstudio--视频动态去水印与干扰物修复工作站)
   - [5. WildlifeAnimationStudio（animation-gen）](#5-wildlifeanimationstudio--原生-c17-过程化动物动画工作站)
+  - [6. songStudio 音乐试听](#6-songstudio-音乐试听)
 - [端到端工业化视频生产工作流](#端到端工业化视频生产工作流)
 - [Agent Skill 安装与使用](#agent-skill-安装与使用)
 - [仓库结构与深度文档索引](#仓库结构与深度文档索引)
@@ -34,8 +37,8 @@
 
 在 16GB 统一内存的 Apple Silicon 机器上跑视频 AI 管线，最常见的失败模式不是算力不够，而是 **Metal (`IOAccelerator`) 缓存假释放引发 Swap 雪崩**、**多项目重复拉取几十 GB 权重撑爆系统盘**、以及 **Python/PyTorch/MLX 依赖互相污染**。本架构用 5 条工程铁律彻底解决这些问题：
 
-1. **工具全局化、项目极简化**：5 套重型推理工作站统一部署在外置高速 SSD（如 `$STUDIO_ROOT=/Volumes/ssd`），仅通过 `~/.local/bin/` 暴露无状态全局 CLI；每个视频频道/项目仓库保持零模型、零 `.venv` 膨胀。
-2. **短生命周期子进程内存硬隔离**：所有重型模型（TTS、Whisper、FLUX/Z-Image、rembg、SAM 2.1、ProPainter）默认在独立子进程中执行，任务结束进程退出，**由 macOS 内核 100% 强制回收 Metal 统一内存**（空闲常驻 **0 MB**）。
+1. **工具全局化、项目极简化**：5 套核心工作站统一部署在外置高速 SSD（如 `$STUDIO_ROOT=/Volumes/ssd`），仅通过 `~/.local/bin/` 暴露无状态全局 CLI；每个视频频道/项目仓库保持零模型、零 `.venv` 膨胀。
+2. **内存隔离** — 核心推理任务采用独立子进程。音乐试听需另行手动停机，切换工作站前核实进程已退出。进程检查不能证明内存余量。
 3. **严格串行阶段调度**：16GB 机器严禁并行加载两套大模型，统一按 `配音/对齐 → 生图/抠图 → 分割/去水印 → 合成渲染` 串行流转，相邻工作站通过标准化文件契约交接（WAV / JSON / SRT / FFV1 MKV / ProRes 4444 / MP4）。
 4. **外置 SSD 缓存隔离**：通过环境变量将 `HF_HOME`、`U2NET_HOME` 与权重目录锁定在各工作站 SSD 目录内，内置系统盘零模型占用。
 5. **以声定画 + 机器质检门禁**：先锁配音并做完 Two-Pass `-14 LUFS` 标准化再跑词级 Whisper，确保字幕与音画 1:1 零偏移；渲染前强制过门禁（无残缺标签、无素材违规重复、无黑场、合规署名齐全）。
@@ -52,20 +55,22 @@ flowchart TB
         Skill["skills/local-video-studio/SKILL.md\n7 阶段状态机 + 16GB 串行调度 + QA 硬门禁"]
     end
 
-    subgraph GlobalBin["全局统一命令入口（~/.local/bin/ · 0 MB 空闲常驻）"]
+    subgraph GlobalBin["全局统一命令入口（~/.local/bin/）"]
         CLI1["voice-gen / voice-server"]
         CLI2["image-gen / image-server"]
         CLI3["sam2-seg"]
         CLI4["watermark-erase"]
         CLI5["animation-gen"]
+        CLI6["music-gen · CONTROLLED_PREVIEW_ONLY"]
     end
 
-    subgraph Studios["外置 SSD 五大隔离工作站（$STUDIO_ROOT/*）"]
+    subgraph Studios["五套核心工作站与可选音乐工具（$STUDIO_ROOT/*）"]
         S1["Voice Studio\nMLX-Audio · Kokoro-82M · Qwen3-TTS\nmlx-whisper · Two-Pass -14 LUFS"]
         S2["AiImageStudio\nmflux FLUX.2 Klein 4B / Z-Image Turbo\nrembg ONNX CoreML 静态抠图"]
         S3["SegmentationStudio\nSAM 2.1 Tiny/Small (MPS fp16)\n动态 Mask · 9:16 Auto-Reframe · 2.5D 分层"]
         S4["WatermarkStudio\nProPainter (RAFT + Transformer) + LaMa\n切镜固定 Shot-ROI 无痕修复"]
         S5["WildlifeAnimationStudio\nC++17 多线程 CPU 光栅化 (v3.1.1)\n物理材质 · IK 步态 · 接触求解"]
+        S6["songStudio · ACE-Step 1.5\n人工确认短预览"]
     end
 
     subgraph Compose["合成、动效与交付层"]
@@ -81,6 +86,7 @@ flowchart TB
     CLI3 --> S3
     CLI4 --> S4
     CLI5 --> S5
+    CLI6 -.-> S6
     S3 -- "Stage 1 释放显存 -> 无损 masks.mkv" --> S4
     S1 --> Remotion & FFmpeg & CapCut
     S2 --> Remotion & CapCut
@@ -92,7 +98,7 @@ flowchart TB
 
 ---
 
-## 五大全局工作站技术设计与使用说明
+## 全局工作站技术设计与使用说明
 
 ### 统一资源与性能总览（Apple M4 16GB 实测）
 
@@ -103,6 +109,7 @@ flowchart TB
 | **SegmentationStudio** | `sam2-seg` | `PyTorch MPS` + `transformers` (`facebook/sam2.1-hiera-tiny/small`, `fp16`) | Apache-2.0 | ~1.1 GB（含权重） | ~0.7–2.7 GB（1080p/4K） | [docs/segmentation-studio.md](docs/segmentation-studio.md) |
 | **WatermarkStudio** | `watermark-erase` | `PyTorch MPS` + `ProPainter` (`RAFT` + `RecurrentFlowCompleteNet` + `InpaintGenerator`) + `big-lama.pt` | NTU S-Lab / Apache-2.0 | ~1.1 GB（含权重） | ~2.5–4.5 GB（Fixed Shot-ROI） | [docs/watermark-studio.md](docs/watermark-studio.md) |
 | **WildlifeAnimationStudio** | `animation-gen` | 原生 `C++17` 多线程 CPU 光栅化 + `FFmpeg` 管道（无神经网络权重） | 自研源码 | ~11 MB | < 0.5 GB（纯 CPU） | [docs/animation-studio.md](docs/animation-studio.md) |
+| **songStudio**（可选） | `music-gen` | ACE-Step 1.5 Turbo 2B + 5Hz LM 0.6B | 使用前核权 | 独立部署 | 未确定安全余量 | [docs/song-studio.md](docs/song-studio.md) |
 
 ---
 
@@ -241,6 +248,18 @@ flowchart TB
 
 ---
 
+### 6. songStudio 音乐试听
+
+**仅限有人在场的短预览**。通过 [音乐工具](skills/local-video-studio/music-preview.md) 试听原创配乐、为已有歌词设计新曲或探索曲风。纯音乐和中文人声 10–30 秒，英文人声 10–24 秒。需独立部署 songStudio V1。以下示例只做离线请求校验。
+
+```bash
+python3 skills/local-video-studio/scripts/music_preview.py bgm -d 12 -p "Sparse instrumental piano, brushed drums, clean ending"
+```
+
+实际试听需要本人手动启停服务并在前台逐次确认。禁止自动串联、并行推理及整曲任务。时长限制不能保证内存安全。参考 [songStudio 使用说明](docs/song-studio.md)。
+
+---
+
 ## 端到端工业化视频生产工作流
 
 整套工作流被抽象为 **7 个带门禁的确定性阶段**（均已编入 `skills/local-video-studio/SKILL.md`）：
@@ -287,7 +306,7 @@ ln -s ~/jayskill/skills/local-video-studio ~/.claude/skills/local-video-studio
 
 ### 环境一键体检
 
-安装并配置好本地工作站后，运行内置体检脚本确认所有全局 CLI、系统依赖与显存残留状态：
+安装并配置好本地工作站后，运行内置体检脚本查看核心工具、可选音乐入口和已知工作进程。脚本不能证明内存安全。
 
 ```bash
 bash skills/local-video-studio/scripts/studio_doctor.sh
@@ -296,6 +315,7 @@ bash skills/local-video-studio/scripts/studio_doctor.sh
 ### 触发方式示例
 
 安装后，在对话中直接表达视频制作需求即可触发：
+- "用本地 music-gen 为我的中文歌词设计 20 秒朋克试听，先校验，不启动模型。"
 - `"帮我用本地工作流做一期 8 分钟 4K 英文科普片，先从选题核权和配音开始"`
 - `"把这条 4K 授权素材去掉漂移水印，并自动跟踪主体裁出 35 秒 9:16 竖屏 Short"`
 - `"按本地 16GB 视频工作站规范做一期 9:16 竖屏历史商业拆解漫剧，先出分镜和配音"`
@@ -307,7 +327,7 @@ bash skills/local-video-studio/scripts/studio_doctor.sh
 ```text
 jayskill/
 ├── README.md                                  # 英文版总览与技术设计说明（默认显示）
-├── README.zh-CN.md                            # 本中文版总览与五大工具技术设计说明
+├── README.zh-CN.md                            # 本中文版总览与工具技术设计说明
 ├── LICENSE                                    # MIT 开源许可
 ├── .gitignore
 ├── docs/                                      # 分模块深度技术设计文档
@@ -316,15 +336,18 @@ jayskill/
 │   ├── ai-image-studio.md                     # AiImageStudio 架构与使用手册
 │   ├── segmentation-studio.md                 # SegmentationStudio (SAM 2.1) 架构与使用手册
 │   ├── watermark-studio.md                    # WatermarkStudio (ProPainter + LaMa) 架构与使用手册
-│   └── animation-studio.md                    # WildlifeAnimationStudio (C++17) 架构与使用手册
+│   ├── animation-studio.md                    # WildlifeAnimationStudio (C++17) 架构与使用手册
+│   └── song-studio.md                         # ACE-Step 本地试听与使用边界
 └── skills/
     └── local-video-studio/                    # 可直接安装的 Agent Skill
         ├── SKILL.md                           # 主工作流编排规范（渐进式披露入口）
-        ├── tool-routing.md                    # 五大全局工具路由表、参数速查与降级策略
+        ├── tool-routing.md                    # 全局工具路由表、参数速查与降级策略
+        ├── music-preview.md                   # 音乐试听与歌词输入流程
         ├── pipeline-blueprints.md             # 三大内容赛道完整制作蓝图与模板
         ├── quality-gates.md                   # 音画/响度/4K/安全区/合规交付门禁清单
         └── scripts/
-            └── studio_doctor.sh               # 全局环境与零残留内存一键体检脚本
+            ├── music_preview.py               # 默认只校验，实际试听须本人确认
+            └── studio_doctor.sh               # 检查 CLI 与已知进程
 ```
 
 ---

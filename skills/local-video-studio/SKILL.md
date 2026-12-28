@@ -1,16 +1,20 @@
 ---
 name: local-video-studio
-description: Orchestrates an end-to-end local-first AI video production workflow on 16GB Apple Silicon using five isolated global CLI workstations (voice-gen, image-gen, sam2-seg, watermark-erase, animation-gen) with Remotion, Blender, FFmpeg, and CapCut. Use when planning, scripting, narrating, cleaning authorized footage, segmenting subjects, auto-reframing 9:16 Shorts, compositing 4K 30fps documentaries, tech explainers, or vertical cinema videos, or when the user mentions 本地视频工作流, 视频生产线, 做一期视频, 4K科普片, 9:16竖屏漫剧, 去水印, 自动跟焦, or local video studio.
+description: Orchestrates an end-to-end local-first AI video production workflow on 16GB Apple Silicon using five core CLI workstations (voice-gen, image-gen, sam2-seg, watermark-erase, animation-gen) with Remotion, Blender, FFmpeg, and CapCut. Also use for local ACE-Step 1.5 music-gen previews, original instrumental BGM, or short Chinese/English vocal demos from lyrics and style descriptions (本地配乐、歌词谱曲、曲风参考、歌曲试听). Use when planning, scripting, narrating, cleaning authorized footage, segmenting subjects, auto-reframing 9:16 Shorts, compositing 4K 30fps documentaries, tech explainers, or vertical cinema videos, or when the user mentions 本地视频工作流, 视频生产线, 做一期视频, 4K科普片, 9:16竖屏漫剧, 去水印, 自动跟焦, or local video studio.
 ---
 
 # Local Video Studio Workflow (16GB Apple Silicon)
 
-End-to-end production protocol for creating zero-API-cost, commercial-safe videos locally using isolated global CLI workstations (`voice-gen`, `image-gen`, `sam2-seg`, `watermark-erase`, `animation-gen`) plus `FFmpeg`, `Remotion`, `Blender`, and `CapCut`.
+Use isolated global tools for video production. Optional songStudio music previews have their own entry path.
+
+## Music requests only
+
+For a local music preview, go directly to [music-preview.md](music-preview.md). Skip the episode checklist, TTS and rendering. Use the bundled validator to check one request. Leave server startup, submission and shutdown to the attending operator. ACE-Step is **CONTROLLED_PREVIEW_ONLY** and never runs automatically during a video build.
 
 ## Non-Negotiable Architecture Rules
 
 1. **Global Tools Only**: Never install project-local TTS, Whisper, diffusion, rembg, SAM, or video-inpainting models, and never call paid TTS/image APIs. Route all heavy inference through `~/.local/bin/` global CLIs backed by isolated SSD environments.
-2. **16GB Unified Memory Serial Guard**: Run heavy GPU/Metal stages (`voice-gen`, `image-gen`, `sam2-seg`, `watermark-erase`, `Blender`) **strictly serially, one job at a time**. Every CLI executes in a short-lived subprocess so macOS reclaims 100% of Metal memory on exit (0 MB idle).
+2. **16GB unified memory** — Run one heavy task at a time. Before switching tools, verify that prior workers have exited. For music, also confirm `music-gen server status` reports `stopped`. Process checks cannot prove memory headroom.
 3. **Audio-First Timeline**: Lock narration audio (`-14 LUFS`, `48 kHz`) and Whisper word timestamps **before** locking visual cut durations. Drive scene timings from measured audio durations—never guess durations or stretch narration mechanically.
 4. **4K 30fps Mastery Discipline**: Default widescreen masters to `3840x2160` @ `30fps` BT.709 (`Lanczos` + subtle `unsharp` for 1080p footage beds, **native 4K** rendering for all text/data cards, `hevc_videotoolbox 35M` or `libx264 -crf 16`). Never run slow per-frame AI video super-resolution (Real-ESRGAN/Topaz) or force 60fps optical-flow interpolation on documentaries.
 5. **Rights & Reconstruction Integrity**: Only clean/erase watermarks on user-owned or explicitly authorized footage. Label stylized animations/reconstructions (`ANIMATED RECONSTRUCTION`) and never fabricate real historical or scientific footage with AI imagery.
@@ -52,7 +56,7 @@ Run the bundled diagnostic script before starting heavy work:
 ```bash
 bash scripts/studio_doctor.sh
 ```
-Verify all required global CLIs exist, external SSD is mounted, and **0 residual GPU processes** are running.
+Verify the required CLIs, SSD mount and absence of concurrent inference. The doctor reports optional music support separately. Treat missing process telemetry as unknown.
 
 ### Stage 1 — Topic Brief & Footage/Rights Audit
 1. Lock the core question, opening hook (first 5–15s, zero generic preamble), narrative turns, and target runtime.
@@ -102,6 +106,7 @@ Execute heavy local workstations **one at a time** (never concurrently on 16GB R
 1. **Visual Rhythm**: Cap live-action shots at `4–6s` (slice long 4K clips into alternating wide/detail crops without repeating identical moments); interleave moving B-roll between consecutive Data Cards (never chain 40s+ static chart walls); eliminate blank black gaps between scenes.
 2. **Channel Bumper Placement**: Never place a pure Logo bumper at `00:00`. Open cold with a visual/narrative hook, then insert the `1.8–2.2s` brand bumper/transparent overlay after Act I hook lands (and shift `.srt` / M&E timestamps accordingly).
 3. **4-Layer Audio Mix**:
+   - Use cleared production audio. If the user requests an original local music sketch, follow [the attended preview workflow](music-preview.md) separately. Keep previews out of production masters and M&E stems.
    - Narration (`-14 LUFS` priority) + subtle continuous ambient documentary BGM (`-26 to -28 dB`, sidechain ducked) + natural ambience/foley (`-26 dB`) + restrained transition/accent SFX (`-20 dB`).
    - Always render both **Final Master Mix** and standalone **M&E Stem** (music + ambience + SFX without voice) for effortless re-dubbing or multilingual versions.
    - Normalize final master mix via Two-Pass `loudnorm` to `-14.0 LUFS ± 1 dB`, True Peak `<= -1.5 dBTP`, `AAC 48 kHz / 256k`.

@@ -8,6 +8,7 @@ Always invoke global tools via `~/.local/bin/` (backed by isolated SSD virtual e
 | :--- | :--- | :--- | :--- |
 | English narration + captions | `voice-gen --lang en` | `Kokoro-82M-bf16` + `mlx-whisper` | Use `--clone <ref>` (`Qwen3-TTS 0.6B-Base-8bit`) for custom English Shorts/Hooks |
 | Chinese narration + captions | `voice-gen --lang zh` | `Qwen3-TTS 0.6B` / `--clone` + `mlx-whisper` | Use `--quality high --instruct "..."` (`1.7B-8bit`) for strong emotional acting |
+| Original BGM or sung lyrics for local audition | [music-gen](music-preview.md) | ACE-Step 1.5 Turbo 2B + 5Hz LM 0.6B | Optional, attended only. BGM / zh 10–30 s, en 10–24 s. No direct HTTP or auto-submit |
 | Covers, illustrations, edits | `image-gen` | `flux2-klein-4b-8bit` (`fast`) / `z-image-turbo-mflux-q4` (`high`) | Auto `--low-ram` above `1024x1024`; auto `flux2-edit` when `--image` is passed |
 | Single foreground PNG cutout | `image-gen --cutout` | `rembg` ONNX (`birefnet-general-lite` / `u2net` / `isnet-anime`) | Runs in separate subprocess; CoreML falls back cleanly to CPU |
 | Multi-layer 2.5D still split | `sam2-seg layers` | `facebook/sam2.1-hiera-tiny` (MPS `fp16`) | Use `--auto --max-layers 3` or explicit `--layer name=box:...` |
@@ -100,14 +101,22 @@ animation-gen still shots.json --at 2.0 -o /tmp/check.png
 animation-gen render shots.json --size 1920x1080 --fps 30 --jobs 6 -o renders/shot_01.mp4
 ```
 
+### 6. Optional music previews (`music-gen`)
+
+Use [music-preview.md](music-preview.md) for a standalone rehearsal or a style brief. Run from the skill directory. This command only checks a request.
+
+```bash
+python3 scripts/music_preview.py bgm -d 12 -p "Sparse felt piano and soft brushed drums, instrumental"
+```
+
 ---
 
 ## 16GB Memory & Fallback Rules
 
 - **Never overlap GPU commands**: Do not run `image-gen` in the background while `sam2-seg`, `watermark-erase`, or `voice-gen` is executing.
-- **Verify 0 MB idle state** if macOS feels sluggish:
+- **Check for known processes** before switching tools. No match cannot establish available memory.
   ```bash
-  pgrep -fl "mlx_audio|mflux|cutout_worker|SegmentationStudio|WatermarkStudio"
+  pgrep -fl "mlx_audio|mflux|cutout_worker|SegmentationStudio|WatermarkStudio|songStudio/scripts/local_api.py|acestep-api"
   ```
 - **Offline mode**: Once models are pre-pulled, export `HF_HUB_OFFLINE=1` to skip HuggingFace metadata calls and eliminate network latency.
 - **Localhost proxy bypass**: When a system HTTP proxy is active, always pass `--noproxy 127.0.0.1` to `curl` for local `voice-server` (`:8000`) or `image-server` (`:8189`).

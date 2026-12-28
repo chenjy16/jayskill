@@ -9,6 +9,7 @@ Do not declare an episode ready for publishing until all automated checks and hu
 - [ ] **Caption & Script Cleanliness**: Scan `captions.remotion.json` and `.srt` for **0 matches** of `[`, `]`, `<`, `>`, internal prompt labels, or Unicode arrow glyphs (`→`, `➔`) that render as `[?]` tofu boxes.
 - [ ] **Timeline Integrity**: Zero gaps between scenes/acts; total scene duration matches locked audio duration within `<= 1` frame; zero overlapping subtitle intervals on the same layer.
 - [ ] **Subject & Cooldown Discipline**: Every live-action clip matches the spoken subject (`Strict Subject Lock`); no footage repeats inside the cooldown window (`>= 45s` standard / `180s` strict); no single static live shot exceeds `6.0s`.
+- [ ] **Music previews** — Exclude songStudio audition files from delivery, including the M&E mix. Keep private lyrics, request JSON and logs out of public assets. Confirm the music API is stopped before another heavy stage.
 - [ ] **Reconstruction & Provenance**: All external footage/music/SFX have verified source URL + license + attribution text; stylized animations carry visible `ANIMATED RECONSTRUCTION` badges.
 
 ---
