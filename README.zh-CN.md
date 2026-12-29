@@ -11,7 +11,7 @@
 
 本项目沉淀了一套在单台 16GB Mac 上稳定量产 **YouTube 4K 科普长片、技术/实操讲解片、9:16 竖屏电影漫剧与 Shorts** 的完整工程实践：将语音合成与词级字幕、文生图与透明抠图、视频主体分割与自动跟焦、视频动态去水印、原生过程化动物动画拆分为 **5 套严格隔离的全局 CLI 工作站**，并打包为标准 Agent Skill（`skills/local-video-studio/`），让 AI 编程助手能够端到端调度整条视频生产线。
 
-另提供第六套可选工具 [songStudio](docs/song-studio.md)，用于 ACE-Step 1.5 本地音乐试听。该工具始终为 `CONTROLLED_PREVIEW_ONLY`，不能用于自动生产。
+另提供第六套可选工作站 [songStudio](docs/song-studio.md)，用于 ACE-Step 1.5 全本地 BGM 与中/英文完整歌曲生成（10–120 秒、单任务串行、按需启停），运行分类为 `LOCAL_SERIAL_STUDIO`。
 
 ---
 
@@ -61,7 +61,7 @@ flowchart TB
         CLI3["sam2-seg"]
         CLI4["watermark-erase"]
         CLI5["animation-gen"]
-        CLI6["music-gen · CONTROLLED_PREVIEW_ONLY"]
+        CLI6["music-gen · LOCAL_SERIAL_STUDIO"]
     end
 
     subgraph Studios["五套核心工作站与可选音乐工具（$STUDIO_ROOT/*）"]
@@ -250,13 +250,15 @@ flowchart TB
 
 ### 6. songStudio 音乐试听
 
-**仅限有人在场的短预览**。通过 [音乐工具](skills/local-video-studio/music-preview.md) 试听原创配乐、为已有歌词设计新曲或探索曲风。纯音乐和中文人声 10–30 秒，英文人声 10–24 秒。需独立部署 songStudio V1。以下示例只做离线请求校验。
+**LOCAL_SERIAL_STUDIO (V2)**。通过 [音乐工具](skills/local-video-studio/music-preview.md) 生成 10–120 秒原创纯器乐 BGM（默认 60 秒）或中/英文完整人声歌曲（默认 120 秒），基于 ACE-Step 1.5 Turbo 2B（MPS BF16）+ 5Hz LM 0.6B（MLX）+ 流式单份 MLX VAE FP16（256 MiB Metal 缓存上限）。需独立部署 songStudio CLI（`~/.local/bin/music-gen`）。以下示例只做离线请求校验：
 
 ```bash
-python3 skills/local-video-studio/scripts/music_preview.py bgm -d 12 -p "Sparse instrumental piano, brushed drums, clean ending"
+python3 skills/local-video-studio/scripts/music_preview.py bgm -d 60 \
+  --style cinematic-ambient --no-thinking --trim-tail --loudnorm -18 \
+  -p "Minimal sci-fi documentary score, warm analog pads"
 ```
 
-实际试听需要本人手动启停服务并在前台逐次确认。禁止自动串联、并行推理及整曲任务。时长限制不能保证内存安全。参考 [songStudio 使用说明](docs/song-studio.md)。
+按需启停、严格单任务串行（严禁与其他重型 AI 工作站并行），用完执行 `music-gen server stop` 归零空闲内存。参考 [songStudio 使用说明](docs/song-studio.md)。
 
 ---
 

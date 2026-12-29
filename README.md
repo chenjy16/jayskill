@@ -11,7 +11,7 @@ A fully local, zero-subscription video production architecture and **AI Agent Wo
 
 This repository captures a complete production-tested system for reliably creating **YouTube 4K science & explainer documentaries, technical/hands-on tutorials, 9:16 vertical cinema motion-comics, and Shorts** on a single 16GB Mac. It splits voice synthesis & word-level captions, image generation & transparent cutouts, video subject segmentation & auto-reframe, dynamic video watermark/distraction removal, and native procedural wildlife animation into **5 strictly isolated global CLI workstations**, and packages the orchestration protocol as a standard Agent Skill (`skills/local-video-studio/`) so AI coding assistants can drive the entire pipeline end to end.
 
-An optional sixth workstation, [songStudio](skills/local-video-studio/music-preview.md), supports attended local ACE-Step 1.5 music previews only. Its classification is `CONTROLLED_PREVIEW_ONLY`.
+An optional sixth workstation, [songStudio](skills/local-video-studio/music-preview.md), supports on-demand local ACE-Step 1.5 BGM and Mandarin/English full song generation (10–120 s, single-task serial). Its classification is `LOCAL_SERIAL_STUDIO`.
 
 ---
 
@@ -61,7 +61,7 @@ flowchart TB
         CLI3["sam2-seg"]
         CLI4["watermark-erase"]
         CLI5["animation-gen"]
-        CLI6["music-gen · CONTROLLED_PREVIEW_ONLY"]
+        CLI6["music-gen · LOCAL_SERIAL_STUDIO"]
     end
 
     subgraph Studios["Five Core Workstations + Optional Music ($STUDIO_ROOT/*)"]
@@ -250,13 +250,15 @@ flowchart TB
 
 ### 6. songStudio music previews
 
-**CONTROLLED_PREVIEW_ONLY**. Use the [music tool](skills/local-video-studio/music-preview.md) for an original cue or a new vocal idea based on supplied lyrics and broad style traits. Instrumental and Mandarin previews run 10–30 s, English vocals 10–24 s. Requires a separately installed songStudio V1 CLI. This example only validates the request.
+**LOCAL_SERIAL_STUDIO (V2)**. Use the [music tool](skills/local-video-studio/music-preview.md) for original instrumental BGM (10–120 s, default 60 s) or full Mandarin/English vocal songs (10–120 s, default 120 s) powered by ACE-Step 1.5 Turbo 2B (MPS BF16) + 5Hz LM 0.6B (MLX) + streaming single-copy MLX VAE FP16 (`256 MiB` Metal cache limit). Requires a separately installed songStudio CLI (`~/.local/bin/music-gen`). This example only validates the request:
 
 ```bash
-python3 skills/local-video-studio/scripts/music_preview.py bgm -d 12 -p "Sparse instrumental piano, brushed drums, clean ending"
+python3 skills/local-video-studio/scripts/music_preview.py bgm -d 60 \
+  --style cinematic-ambient --no-thinking --trim-tail --loudnorm -18 \
+  -p "Minimal sci-fi documentary score, warm analog pads"
 ```
 
-The operator starts and stops the server manually and confirms each submission in a foreground terminal. No batches, simultaneous inference, full songs or automatic inclusion in production renders. Duration limits cannot guarantee memory safety. See the [operator guide in Chinese](docs/song-studio.md).
+Run serially (one task at a time, never concurrently with other heavy AI workstations) and stop the local API (`music-gen server stop`) immediately after use to return idle memory to 0 MB. See the [operator guide in Chinese](docs/song-studio.md).
 
 ---
 

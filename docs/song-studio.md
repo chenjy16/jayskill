@@ -1,46 +1,36 @@
-# songStudio · 本地音乐试听工具
+# songStudio · 本地 AI 音乐与歌曲工作站 (V2)
 
-**运行分类为 `CONTROLLED_PREVIEW_ONLY`。** JaySkill 通过 [音乐适配脚本](../skills/local-video-studio/scripts/music_preview.py) 调用外置 SSD 上已部署的 `~/.local/bin/music-gen`。音乐工具可单独使用，也可在视频项目中试听配乐方向。它不会进入自动制作、混音或发布流程。
+**运行分类：`LOCAL_SERIAL_STUDIO`**。JaySkill 通过 [音乐适配脚本](../skills/local-video-studio/scripts/music_preview.py) 调用外置 SSD 上已部署的全局命令 `~/.local/bin/music-gen`（`/Volumes/ssd/songStudio`），支持 **10–120 秒原创器乐 BGM** 与 **10–120 秒中/英文人声完整歌曲** 本地生成（单任务串行、按需启停、零 API 费用）。
 
-## 使用条件
+## 核心架构与 V2 实测能力（Apple M4 16 GB）
 
-- 本机已独立部署 songStudio，提供支持 V1 的全局命令与 `--validate-only`。本仓库包含工具适配和 [Agent 使用流程](../skills/local-video-studio/music-preview.md)。克隆仓库不会安装模型、启动服务或配置密钥。
-- 当前部署使用 ACE-Step 1.5 Turbo 2B、5Hz LM 0.6B、MPS DiT BF16、MLX LM、MLX VAE FP16、chunk 192、8 步和单样本。适配脚本不提供模型或服务地址覆盖参数。
-- 当前工作站仅限有人在场的单次预览。16 GB 机器在历史 12 秒样本解码期间，系统可用比例曾低至 1%，分块 192 复测仍降至 2%。时长上限不能保证内存安全。工作站本机的 `docs/ACE_STEP_USAGE_POLICY_V1.md` 和 `reports/PHASE4_MEMORY_STABILITY_AUDIT.md` 记录了详细依据。
+- 本机独立部署在 `/Volumes/ssd/songStudio`，暴露全局命令 `~/.local/bin/music-gen`；克隆 JaySkill 仓库不会安装模型、启动服务或配置密钥。
+- 采用 **ACE-Step 1.5 Turbo 2B（MPS BF16）+ 5Hz LM 0.6B（MLX）+ 单份流式 MLX VAE FP16（chunk 192 + 256 MiB Metal 缓存上限）**，batch 1、8 steps、仅绑定 `127.0.0.1:8001`。
+- V2 显存优化将四组件常驻总 Metal 压至 **7.15 GiB**，12s/60s/120s 解码 MLX 峰值恒定 **`3,551.9 MiB`**，实测单会话连续完成 **60s BGM + 120s 中文完整歌 + 120s 英文完整歌**（系统可用比例全程 `17%–20%+`、热态 Swap 增量 `0–118 M`、停机零 `resource_tracker` 信号量告警且自动清空临时音频）。
 
-## 从歌词或曲风开始
+## 使用方式
 
-| 目标 | 输入 | 时长 |
-| --- | --- | --- |
-| 纯音乐 BGM | `bgm` 加器乐描述 | 10–30 秒 |
-| 中文人声 | `song --language zh` 加 UTF-8 歌词文件 | 10–30 秒 |
-| 英文人声 | `song --language en` 加 UTF-8 歌词文件 | 10–24 秒 |
+| 目标 | 模式 | 时长范围 | 推荐参数 |
+| --- | --- | :---: | --- |
+| 纯器乐 BGM | `bgm` / `generate-bgm` | 10–120 秒（默认 60s） | `--style cinematic-ambient --no-thinking --trim-tail --loudnorm -18` |
+| 中文完整歌曲 | `song --language zh` | 10–120 秒（默认 120s） | `--style pop --lyrics-file <path> --loudnorm -14` |
+| 英文完整歌曲 | `song --language en` | 10–120 秒（默认 120s） | `--style indie-rock --lyrics-file <path> --loudnorm -14` |
 
-喜欢某首歌的风格时，可以描述想保留的鼓点、速度、吉他音色、演唱情绪与编曲层次，再设计原创旋律。当前入口没有参考音频上传、旋律提取或歌手克隆功能。只用用户提供的歌词或按需求新写的歌词，不补全受保护歌曲的缺失部分，不复刻受保护的旋律或标志性乐句。
-
-以下命令在 JaySkill 仓库根目录执行，默认仅校验。每次选择一个请求。歌词文件放在仓库外。
+以下命令在 JaySkill 仓库根目录执行，默认仅校验（不启服不推理）：
 
 ```bash
-python3 skills/local-video-studio/scripts/music_preview.py bgm -d 12 \
-  -p "Soft instrumental piano, brushed drums, short clean ending" --bpm 92
+python3 skills/local-video-studio/scripts/music_preview.py bgm -d 60 \
+  --style cinematic-ambient --no-thinking --trim-tail --loudnorm -18 \
+  -p "Futuristic science documentary background score"
+
+python3 skills/local-video-studio/scripts/music_preview.py song --language zh -d 120 \
+  --style pop --lyrics-file "$HOME/Music/song-zh.txt" --loudnorm -14 \
+  -p "Warm female Mandarin vocal, acoustic piano and electric guitar" \
+  -o "$HOME/Music/song-zh.wav"
 ```
 
-把原创中文歌词保存到 `~/Music/verse-zh.txt` 后，可检查一段朋克人声方案。
+## 本地执行流程（严格串行）
 
-```bash
-python3 skills/local-video-studio/scripts/music_preview.py song --language zh -d 20 \
-  --lyrics-file "$HOME/Music/verse-zh.txt" --bpm 156 \
-  -p "Mandarin pop punk, energetic lead, bright power chords, tight snare" \
-  -o "$HOME/Music/preview-zh.wav"
-```
-
-英文人声使用 `--language en` 和对应的英文歌词。可选 `--key`、`--seed` 和 `-o`。指定输出路径时，WAV 和同名 JSON 均须为新文件。返回 `REQUEST_ONLY`、`submitted=false`、`runtime_checked=false` 仅表示参数合规，尚未申请内存或创作音频。
-
-## 由本人手动试听
-
-1. 先确认 SSD 已挂载、系统响应正常、其他 AI 推理已结束。前台终端执行 `~/.local/bin/music-gen server start`，本人按提示确认。API 仅绑定 `127.0.0.1:8001`。
-2. 在刚才校验过的单条命令末尾加上 `--submit`，本人再次按提示输入 `PREVIEW`。全程留在终端观察。适配器把终端交给 V1，由本机 CLI 负责进程锁、队列、内存压力、swap 与 RSS 监测。
-3. 出现警告、遥测缺失或连接中断时，停止提交并检查状态。不要删除锁文件、自动重试、串联片段、走裸 HTTP、强杀服务或压制信号量警告。
-4. 执行 `~/.local/bin/music-gen server stop`，再执行 `~/.local/bin/music-gen server status`。确认 `stopped` 后才可切换到其他工作站。
-
-仅在实际生成后检查 WAV 与同名 JSON，听取人声清晰度和尾音，核实实际时长。未指定路径时，文件保存在本机 songStudio 的 `outputs/bgm` 或 `outputs/songs`。歌词、提示词、日志、结果和密钥留在本机。仓库许可证不授予第三方音乐权利，试听文件不进入生产母版。
+1. 确认外置 SSD 已挂载且无其他重型 AI 工作站（`voice-gen`/`image-gen`/`sam2-seg`/`watermark-erase`）运行；执行 `~/.local/bin/music-gen server start`。
+2. 在校验通过的命令末尾加 `--submit`（或直接运行 `~/.local/bin/music-gen`），确认后生成 WAV、同名 JSON 及可选 `.trimmed.wav` / `.18LUFS.wav` / `.14LUFS.wav`。
+3. 使用完毕立即执行 `~/.local/bin/music-gen server stop` 与 `~/.local/bin/music-gen status`，确认 `stopped` 后再切换其他工作站。

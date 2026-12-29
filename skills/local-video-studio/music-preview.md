@@ -1,44 +1,36 @@
-# Local ACE-Step music preview
+# Local ACE-Step Music Generation (songStudio V2)
 
-Use the optional songStudio V1 workstation at `~/.local/bin/music-gen`. The skill ships a small Python 3 adapter. It does not install ACE-Step, change its configuration, or contain weights. If unavailable, return the creative brief and identify the missing prerequisite. Do not fall back to another generator.
+Use the optional global songStudio workstation at `~/.local/bin/music-gen`. The skill ships a small Python 3 adapter (`scripts/music_preview.py`). It does not install ACE-Step, change its configuration, or contain weights. If unavailable, return the creative brief and identify the missing prerequisite.
 
-## Choose one request
+## Supported Modes (`LOCAL_SERIAL_STUDIO` · V2)
 
-| Request | Mode | Duration |
-| --- | --- | --- |
-| Instrumental intro or background cue | `bgm` | 10–30 s |
-| Mandarin singing | `song --language zh` | 10–30 s |
-| English singing | `song --language en` | 10–24 s |
+| Request | Mode | Duration | Recommended flags |
+| --- | --- | :---: | --- |
+| Instrumental BGM / documentary score | `bgm` | 10–120 s (default 60 s) | `--style cinematic-ambient --no-thinking --trim-tail --loudnorm -18` |
+| Mandarin Chinese song | `song --language zh` | 10–120 s (default 120 s) | `--style pop --lyrics-file <path> --loudnorm -14` |
+| English song | `song --language en` | 10–120 s (default 120 s) | `--style indie-rock --lyrics-file <path> --loudnorm -14` |
 
-These are operational caps. Even short clips may cause severe memory pressure. This deployment is **CONTROLLED_PREVIEW_ONLY**. Decline full songs, long BGM, batches and automated sequences. Offer one excerpt when a request exceeds the cap. Never split a long song into chained tasks.
+V2 runs Turbo 2B (MPS BF16) + 5Hz LM 0.6B (MLX) + streaming single-copy MLX VAE FP16 (256 MiB cache limit) serially on `127.0.0.1:8001` (batch 1, 8 steps, 1 concurrent job). Never run concurrently with other heavy workstations (`voice-gen`, `image-gen`, `sam2-seg`, `watermark-erase`). Always create original musical material and lyrics; never reconstruct protected melodies or clone living artists' voices. Keep private lyrics in UTF-8 files outside the repository, preserving structural tags like `[Verse]`, `[Pre-Chorus]`, `[Chorus]`, and `[Outro]`.
 
-For a style reference, describe tempo, rhythm, instrumentation, dynamics and vocal character in plain words. Ask for the traits the user likes if the reference is unclear. Create original musical material. Do not reconstruct a protected melody, riff or hook, fetch missing lyrics or promise a voice match. This CLI accepts text, without reference-audio conditioning. Use supplied lyrics or write an original excerpt when requested. Keep lyric text in a private UTF-8 file outside the repository. Preserve intentional section tags such as `[Verse]`; TTS cleanup does not apply to singing.
-
-## Validate offline
-
-Run one matching example from this skill directory, substituting a real private lyrics path where needed. Pass argument values literally. Never evaluate user text as shell commands.
+## Validate Offline
 
 ```bash
-python3 scripts/music_preview.py bgm -d 12 --bpm 96 -p "Instrumental, felt piano, muted bass, brushed snare, clean ending"
+python3 scripts/music_preview.py bgm -d 60 --style cinematic-ambient --no-thinking --trim-tail --loudnorm -18 \
+  -p "Minimal sci-fi documentary pulse, warm analog pads"
 ```
 
 ```bash
-python3 scripts/music_preview.py song --language zh -d 20 --bpm 156 --lyrics-file "$HOME/Music/verse-zh.txt" -p "Mandarin pop punk, gritty lead, tight snare, bright power chords, original tune"
+python3 scripts/music_preview.py song --language zh -d 120 --style pop --loudnorm -14 \
+  --lyrics-file "$HOME/Music/song-zh.txt" -p "Clear warm Mandarin female vocal, piano and light drums"
 ```
 
 ```bash
-python3 scripts/music_preview.py song --language en -d 18 --lyrics-file "$HOME/Music/verse-en.txt" -p "English neo-soul, warm alto, loose syncopation, electric piano"
+python3 scripts/music_preview.py song --language en -d 120 --style indie-rock --loudnorm -14 \
+  --lyrics-file "$HOME/Music/song-en.txt" -p "Warm male vocal, crisp acoustic guitar and live drums"
 ```
 
-Optional `--seed`, `--key` and `-o /path/to/new.wav` pass through to V1. Check the returned mode, language and duration. Report `REQUEST_ONLY` as parameter validation. No server check, allocation or audio creation occurred.
+## Attended Execution
 
-## Attended audition
-
-For an actual audition, give the operator the single validated command with `--submit` appended, plus the separate start and stop instructions below. Do not automate confirmation, start a background session, or submit from the agent.
-
-1. The operator checks the SSD, memory pressure and absence of other AI inference, then runs `~/.local/bin/music-gen server start` in a foreground terminal. Only one API at `127.0.0.1:8001` is permitted.
-2. The operator runs the chosen command with `--submit`. Both startup and submission require the operator to confirm `PREVIEW` personally. The adapter validates once and hands the terminal to V1. Never feed confirmation via scripts, pipes or an automated terminal.
-3. Stay present. On a warning, lost telemetry, timeout or failure, stop submitting. Do not retry or bypass a lock. An interrupted client can leave a task running. The operator checks status and requests graceful shutdown. Preserve logs and any unresolved resource tracker warning.
-4. After use, the operator runs `~/.local/bin/music-gen server stop`, then `~/.local/bin/music-gen server status`. Require `stopped` before switching to another heavy tool. Never force-kill.
-
-Only report a generated preview after verifying its WAV and sidecar JSON. Check actual duration, intelligibility, clipping and the ending. Keep both files private. The JSON and API log may include prompt and lyric text. Do not treat a preview as approved production music.
+1. Confirm `/Volumes/ssd` is mounted and no other heavy AI workstation is active (`~/.local/bin/music-gen status`). Start the local server via `~/.local/bin/music-gen server start` (`127.0.0.1:8001` only).
+2. Re-run the validated command with `--submit` (or invoke `~/.local/bin/music-gen` directly). The local CLI enforces SHA-256 policy locks, non-blocking exclusive locks, memory monitoring, and zero-overwrite output guards.
+3. After finishing, stop the server immediately via `~/.local/bin/music-gen server stop` and verify `stopped` via `~/.local/bin/music-gen status` (automatically cleaning `cache/tmp/api_audio/` and releasing 100% Metal unified memory) before switching to another workstation.

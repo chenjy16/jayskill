@@ -40,7 +40,7 @@ for cli in voice-gen voice-server image-gen image-server sam2-seg watermark-eras
 done
 
 echo ""
-echo "=== 4. Optional songStudio (CONTROLLED_PREVIEW_ONLY) ==="
+echo "=== 4. Optional songStudio (LOCAL_SERIAL_STUDIO) ==="
 if [[ -x "$HOME/.local/bin/music-gen" && -f "$HOME/.local/bin/music-gen" ]]; then
   echo "  [FOUND] music-gen entry present. Validate a request separately before use."
 else

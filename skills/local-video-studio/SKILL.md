@@ -9,7 +9,7 @@ Use isolated global tools for video production. Optional songStudio music previe
 
 ## Music requests only
 
-For a local music preview, go directly to [music-preview.md](music-preview.md). Skip the episode checklist, TTS and rendering. Use the bundled validator to check one request. Leave server startup, submission and shutdown to the attending operator. ACE-Step is **CONTROLLED_PREVIEW_ONLY** and never runs automatically during a video build.
+For local music or song generation, go directly to [music-preview.md](music-preview.md). Skip the episode checklist, TTS and rendering. Use the bundled validator (`scripts/music_preview.py`) to check one request (10–120 s BGM or Mandarin/English songs on songStudio V2, `LOCAL_SERIAL_STUDIO`). Run serially on demand and always stop `music-gen server stop` before switching to other heavy workstations.
 
 ## Non-Negotiable Architecture Rules
 
