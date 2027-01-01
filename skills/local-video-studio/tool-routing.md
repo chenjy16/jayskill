@@ -6,20 +6,23 @@ Always invoke global tools via `~/.local/bin/` (backed by isolated SSD virtual e
 
 | Task | Primary Tool | Model / Engine | Fallback / Notes |
 | :--- | :--- | :--- | :--- |
-| English narration + captions | `voice-gen --lang en` | `Kokoro-82M-bf16` + `mlx-whisper` | Use `--clone <ref>` (`Qwen3-TTS 0.6B-Base-8bit`) for custom English Shorts/Hooks |
-| Chinese narration + captions | `voice-gen --lang zh` | `Qwen3-TTS 0.6B` / `--clone` + `mlx-whisper` | Use `--quality high --instruct "..."` (`1.7B-8bit`) for strong emotional acting |
-| Original BGM or sung Mandarin/English songs | [music-gen](music-preview.md) | ACE-Step 1.5 Turbo 2B + 5Hz LM 0.6B | Optional V2 (`LOCAL_SERIAL_STUDIO`), 10–120 s, serial single-task, stop after use |
-| Covers, illustrations, edits | `image-gen` | `flux2-klein-4b-8bit` (`fast`) / `z-image-turbo-mflux-q4` (`high`) | Auto `--low-ram` above `1024x1024`; auto `flux2-edit` when `--image` is passed |
-| Single foreground PNG cutout | `image-gen --cutout` | `rembg` ONNX (`birefnet-general-lite` / `u2net` / `isnet-anime`) | Runs in separate subprocess; CoreML falls back cleanly to CPU |
-| Multi-layer 2.5D still split | `sam2-seg layers` | `facebook/sam2.1-hiera-tiny` (MPS `fp16`) | Use `--auto --max-layers 3` or explicit `--layer name=box:...` |
+| English narration + captions | `voice-gen --lang en` | `Kokoro-82M-bf16` + `mlx-whisper 0.4.3` | Py `3.12.12` / `mlx-audio 0.6.11`; use `--clone <ref>` (`Qwen3-TTS 0.6B-Base-8bit`) for custom English Shorts/Hooks |
+| Chinese narration + captions | `voice-gen --lang zh` | `Qwen3-TTS 0.6B` / `--clone` + `mlx-whisper 0.4.3` | Use `--quality high --instruct "..."` (`1.7B-8bit`) for strong emotional acting |
+| Fast original BGM / full songs (10–120 s) | [music-gen](music-preview.md) | ACE-Step 1.5 Turbo 2B (MPS BF16) + 5Hz LM 0.6B (MLX) + streaming MLX VAE FP16 | V2 (`LOCAL_SERIAL_STUDIO`), 8 steps, 6 BGM / 8 Song presets, serial single-task, stop after use |
+| Flagship melody/song mastering (Stage-2 Pro) | [songStudio Pro](music-preview.md) | Stage 1 `acestep-5Hz-lm-1.7B` (MLX) -> Stage 2 `acestep-v15-sft` (50 steps, CFG 7.0) | Strictly 2 separate serial processes (`3.66 GiB` / `7.27 GiB` Metal); never co-load LM 1.7B + SFT 2B |
+| Melody-to-MIDI, chords, multi-track arrangement & guide track | [music-arranger](music-preview.md) | `basic-pitch 0.4.0` (CoreML/ONNX) + `music21 10.5.3` + `FluidSynth 2.6.4` (`MuseScore_General.sf3`) | Py `3.11.14`, ~600 MB peak RSS; 6 YAML styles, 8 GM tracks; `guide` bridges into `songStudio` Cover |
+| Stem separation & authorized singing voice conversion | [VocalSwapStudio](music-preview.md) | `Demucs 4.1.0` (`HTDemucs`) + `Seed-VC` 44kHz F0 DiT (`RMVPE` + `CAMPPlus` + `whisper-small` + `BigVGAN v2`) | Py `3.10.19` / `torch 2.14.1` MPS; authorized voices only; also powers `music-arranger --separate-vocals` |
+| Covers, illustrations, edits | `image-gen` | `mflux 0.24.0` (`flux2-klein-4b-8bit` fast / `z-image-turbo-mflux-q4` high) | Auto `--low-ram` above `1024x1024`; auto `flux2-edit` when `--image` is passed |
+| Single foreground PNG cutout | `image-gen --cutout` | `rembg 2.0.93` + `onnxruntime 1.32.0` (`birefnet-general-lite` / `u2net` / `isnet-anime`) | Runs in separate subprocess; CoreML falls back cleanly to CPU |
+| Multi-layer 2.5D still split | `sam2-seg layers` | `facebook/sam2.1-hiera-tiny` (`torch 2.15.0` MPS `fp16`, `transformers 5.27.1`) | Use `--auto --max-layers 3` or explicit `--layer name=box:...` |
 | Video subject matte / ProRes 4444 | `sam2-seg mask --alpha-mov` | `sam2.1-hiera-tiny` / `small` (`--quality high`) | Cut-isolated, 120-frame chunk handoff, exports lossless `masks.mkv` + `.mov` |
 | Horizontal → 9:16 Auto-Reframe | `sam2-seg reframe` | `sam2.1-hiera-tiny` + max-mass sliding window | Pass `--crop-bottom <y_cut>` to avoid burned subtitles; presets `tripod`/`smooth`/`action` |
-| Rigid moving/static watermark | `watermark-erase moving` / `static` | ProPainter (MPS `fp16`) + Anchor-LaMa | Authorized footage only; fixed static Shot-ROI at native 1:1 resolution |
+| Rigid moving/static watermark | `watermark-erase moving` / `static` | ProPainter (`torch 2.15.0` / `torchvision 0.29.2` MPS `deform_conv2d`) + Anchor-LaMa | Authorized footage only; fixed static Shot-ROI at native 1:1 resolution |
 | Irregular / deforming object erase | `watermark-erase sam2` | Stage 1 `sam2-seg mask` → Stage 2 ProPainter | Strict 2-stage subprocess isolation guarantees 0 MB SAM 2 overlap with ProPainter |
-| Stylized 3D wildlife animation | `animation-gen --v31` | C++17 multi-threaded CPU rasterizer | Zero VRAM; always label output `ANIMATED RECONSTRUCTION` |
-| Vector charts, data cards, 2.5D motion | `Remotion 4` (`--gl=angle`) | React 19 + Three.js + SVG | Must pass `--gl=angle` on Apple Silicon headless renders (~37 fps Metal) |
-| 3D mechanical / anatomy scenes | `Blender LTS` CLI | EEVEE Metal headless | Use `--background --factory-startup`; output ProRes 4444 or PNG sequence |
-| Multi-track NLE handoff | `CapCut` draft writer + `FFmpeg` | `hevc_videotoolbox` / `libx264` | Always deliver standalone M&E + SRT alongside editable draft |
+| Stylized 3D wildlife animation | `animation-gen --v31` | C++17 multi-threaded CPU rasterizer (`v3.1.1`) | Zero VRAM; always label output `ANIMATED RECONSTRUCTION` |
+| Vector charts, data cards, 2.5D motion | `Remotion 4` (`--gl=angle`) | React 19 + Three.js + SVG (`Node v24` / `pnpm 10`) | Must pass `--gl=angle` on Apple Silicon headless renders (~37 fps Metal) |
+| 3D mechanical / anatomy scenes | `Blender 5.2 LTS` CLI | EEVEE Metal headless | Use `--background --factory-startup`; output ProRes 4444 or PNG sequence |
+| Multi-track NLE handoff | `CapCut` draft writer + `FFmpeg 8.0` | `hevc_videotoolbox` / `libx264` | Always deliver standalone M&E + SRT alongside editable draft |
 
 ---
 
@@ -101,23 +104,49 @@ animation-gen still shots.json --at 2.0 -o /tmp/check.png
 animation-gen render shots.json --size 1920x1080 --fps 30 --jobs 6 -o renders/shot_01.mp4
 ```
 
-### 6. Optional local music & song studio (`music-gen`)
+### 6. Local Music & Song Generation (`music-gen` / `songStudio`)
 
-Use [music-preview.md](music-preview.md) for original BGM (10–120 s) or Mandarin/English songs (10–120 s). Run from the skill directory. This command only checks a request offline:
+Use [music-preview.md](music-preview.md) for original BGM (10–120 s), Mandarin/English songs (10–120 s), and Stage-2 Pro (`LM-1.7B` + `SFT-2B` 50-step) two-stage serial rendering. Run from the skill directory; this command only validates offline:
 
 ```bash
 python3 scripts/music_preview.py bgm -d 60 --style cinematic-ambient --no-thinking --trim-tail --loudnorm -18 \
   -p "Minimal sci-fi documentary score, warm analog pads"
 ```
 
+### 7. Deterministic Melody-to-MIDI & Multi-Track Arrangement (`music-arranger`)
+```bash
+music-arranger doctor
+music-arranger analyze input/melody/song.wav
+music-arranger melody-to-midi input/melody/full_mix.mp3 --mode monophonic --separate-vocals
+music-arranger arrange input/melody/song.wav --style city_pop --project-id proj_01 --seed 42
+music-arranger render proj_01
+music-arranger guide proj_01                 # Clean piano+chords guide WAV for ACE-Step Cover / DAW
+music-arranger export proj_01 --formats wav,midi,stems,reports
+```
+
+### 8. Stem Separation & Authorized Singing Voice Conversion (`VocalSwapStudio`)
+```bash
+# Separate vocals + accompaniment using HTDemucs on MPS (short-lived process)
+HF_HOME="$STUDIO_ROOT/VocalSwapStudio/cache/hf" \
+  "$STUDIO_ROOT/VocalSwapStudio/.venv/bin/demucs" \
+  --two-stems=vocals -n htdemucs -d mps -o /tmp/stems_out input_song.wav
+
+# Authorized 44.1 kHz F0 singing voice conversion (owned/cleared target voice only)
+(cd "$STUDIO_ROOT/VocalSwapStudio/upstream/seed-vc" && \
+  "$STUDIO_ROOT/VocalSwapStudio/.venv/bin/python" inference.py \
+    --source /tmp/stems_out/htdemucs/input_song/vocals.wav \
+    --target /path/to/authorized_voice.wav \
+    --output /tmp/vc_out --diffusion-steps 45 --f0-condition True --auto-f0-adjust True)
+```
+
 ---
 
 ## 16GB Memory & Fallback Rules
 
-- **Never overlap GPU commands**: Do not run `image-gen` in the background while `sam2-seg`, `watermark-erase`, or `voice-gen` is executing.
+- **Never overlap GPU commands**: Do not run `image-gen`, `sam2-seg`, `watermark-erase`, `voice-gen`, `songStudio`, `VocalSwapStudio`, or `music-arranger` concurrently.
 - **Check for known processes** before switching tools. No match cannot establish available memory.
   ```bash
-  pgrep -fl "mlx_audio|mflux|cutout_worker|SegmentationStudio|WatermarkStudio|songStudio/scripts/local_api.py|acestep-api"
+  pgrep -fl "mlx_audio|mflux|cutout_worker|SegmentationStudio|WatermarkStudio|songStudio/scripts/local_api.py|acestep-api|acestep-v15-sft|acestep-5Hz-lm|seed-vc|demucs|music_arranger|fluidsynth"
   ```
 - **Offline mode**: Once models are pre-pulled, export `HF_HUB_OFFLINE=1` to skip HuggingFace metadata calls and eliminate network latency.
-- **Localhost proxy bypass**: When a system HTTP proxy is active, always pass `--noproxy 127.0.0.1` to `curl` for local `voice-server` (`:8000`) or `image-server` (`:8189`).
+- **Localhost proxy bypass**: When a system HTTP proxy is active, always pass `--noproxy 127.0.0.1` to `curl` for local `voice-server` (`:8000`), `music-gen` (`:8001`), or `image-server` (`:8189`).

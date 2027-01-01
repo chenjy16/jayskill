@@ -40,6 +40,8 @@ flowchart TD
 
 ## 2. 可商用模型清单（全部 Apache-2.0）
 
+- **已验证运行时**：`uv` + Python `3.12.12` · `mlx 0.32.5` · `mflux 0.24.0` · `rembg 2.0.93` · `onnxruntime 1.32.0`（CoreML / CPU 双执行器）。
+
 | 档位 / 用途 | 路由参数 | 模型仓库 / 权重 | 磁盘体积 | 默认步数 | 16GB 峰值内存 |
 | :--- | :--- | :--- | :---: | :---: | :---: |
 | **快速生图 / 指令改图** | `--quality fast`（默认） | `mlx-community/flux2-klein-4b-8bit` | ~8.57 GB | 4 steps (8-bit) | ~5.1–5.5 GB |

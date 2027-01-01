@@ -32,6 +32,8 @@ flowchart LR
 
 ## 2. 模型档位与实测指标（Apple M4 16GB MPS）
 
+- **已验证运行时**：`uv` + Python `3.12.12` · `PyTorch 2.15.0`（MPS `fp16`）· `transformers 5.27.1`。
+
 | 档位 | HuggingFace 仓库 | 许可 | 体积 | 实测速度与峰值 RSS | 适用场景 |
 | :--- | :--- | :---: | :---: | :--- | :--- |
 | **`fast`（默认）** | `facebook/sam2.1-hiera-tiny` | Apache-2.0 | ~150 MB | 加载 `0.2s`；1080p 追踪 `~2.3 fps`（RSS `~1.0 GB`）；4K 60fps 4s 片段 Auto-Reframe 全程 `~20s`（RSS `~2.6 GB`） | 日常 9:16 跟焦、变形水印/干扰物追踪、快速多图层拆解 |

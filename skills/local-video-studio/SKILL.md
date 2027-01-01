@@ -1,20 +1,20 @@
 ---
 name: local-video-studio
-description: Orchestrates an end-to-end local-first AI video production workflow on 16GB Apple Silicon using five core CLI workstations (voice-gen, image-gen, sam2-seg, watermark-erase, animation-gen) with Remotion, Blender, FFmpeg, and CapCut. Also use for local ACE-Step 1.5 music-gen previews, original instrumental BGM, or short Chinese/English vocal demos from lyrics and style descriptions (本地配乐、歌词谱曲、曲风参考、歌曲试听). Use when planning, scripting, narrating, cleaning authorized footage, segmenting subjects, auto-reframing 9:16 Shorts, compositing 4K 30fps documentaries, tech explainers, or vertical cinema videos, or when the user mentions 本地视频工作流, 视频生产线, 做一期视频, 4K科普片, 9:16竖屏漫剧, 去水印, 自动跟焦, or local video studio.
+description: Orchestrates an end-to-end local-first AI video and audio production workflow on 16GB Apple Silicon using five core video CLI workstations (voice-gen, image-gen, sam2-seg, watermark-erase, animation-gen) plus three local music/audio workstations (music-gen ACE-Step 1.5 V2 & Stage-2 Pro, music-arranger MusicArrangementStudio, and VocalSwapStudio HTDemucs/Seed-VC) alongside Remotion, Blender, FFmpeg, FluidSynth, and CapCut. Use when planning, scripting, narrating, cleaning authorized footage, segmenting subjects, auto-reframing 9:16 Shorts, compositing 4K 30fps documentaries, tech explainers, or vertical cinema videos, or for local music generation, melody-to-MIDI arrangement, guide-track cover workflows, stem separation, or authorized singing voice conversion (本地视频工作流, 视频生产线, 做一期视频, 4K科普片, 9:16竖屏漫剧, 去水印, 自动跟焦, 本地配乐, 歌词谱曲, 旋律编曲, 人声分轨, 歌声转换, local video studio).
 ---
 
 # Local Video Studio Workflow (16GB Apple Silicon)
 
-Use isolated global tools for video production. Optional songStudio music previews have their own entry path.
+Use isolated global tools for video production. Dedicated local music, arrangement, and vocal-processing workstations have their own fast entry path.
 
-## Music requests only
+## Music, Arrangement & Vocal requests only
 
-For local music or song generation, go directly to [music-preview.md](music-preview.md). Skip the episode checklist, TTS and rendering. Use the bundled validator (`scripts/music_preview.py`) to check one request (10–120 s BGM or Mandarin/English songs on songStudio V2, `LOCAL_SERIAL_STUDIO`). Run serially on demand and always stop `music-gen server stop` before switching to other heavy workstations.
+For local BGM/song generation (`music-gen` V2 & Stage-2 Pro `LM-1.7B + SFT-2B`), deterministic melody-to-MIDI arrangement & guide tracks (`music-arranger`), or stem separation / authorized singing voice conversion (`VocalSwapStudio`), go directly to [music-preview.md](music-preview.md). Skip the video episode checklist, TTS, and video rendering. Use the bundled validator (`scripts/music_preview.py`) to check one `music-gen` request (10–120 s BGM or Mandarin/English songs on songStudio V2, `LOCAL_SERIAL_STUDIO`). Run all heavy audio/music workstations strictly serially on demand, and always stop `music-gen server stop` before switching to another heavy workstation.
 
 ## Non-Negotiable Architecture Rules
 
-1. **Global Tools Only**: Never install project-local TTS, Whisper, diffusion, rembg, SAM, or video-inpainting models, and never call paid TTS/image APIs. Route all heavy inference through `~/.local/bin/` global CLIs backed by isolated SSD environments.
-2. **16GB unified memory** — Run one heavy task at a time. Before switching tools, verify that prior workers have exited. For music, also confirm `music-gen server status` reports `stopped`. Process checks cannot prove memory headroom.
+1. **Global Tools Only**: Never install project-local TTS, Whisper, diffusion, rembg, SAM, video-inpainting, music-generation, arrangement, or vocal-conversion models, and never call paid TTS/image/music APIs. Route all heavy inference through `~/.local/bin/` global CLIs and isolated `$STUDIO_ROOT/*` SSD environments.
+2. **16GB unified memory** — Run one heavy task at a time. Before switching tools, verify that prior workers have exited. For `songStudio`, confirm `music-gen server status` reports `stopped`; for Stage-2 Pro (`LM-1.7B` + `SFT-2B`), strictly run Stage 1 and Stage 2 in separate sequential processes. Process checks cannot prove memory headroom.
 3. **Audio-First Timeline**: Lock narration audio (`-14 LUFS`, `48 kHz`) and Whisper word timestamps **before** locking visual cut durations. Drive scene timings from measured audio durations—never guess durations or stretch narration mechanically.
 4. **4K 30fps Mastery Discipline**: Default widescreen masters to `3840x2160` @ `30fps` BT.709 (`Lanczos` + subtle `unsharp` for 1080p footage beds, **native 4K** rendering for all text/data cards, `hevc_videotoolbox 35M` or `libx264 -crf 16`). Never run slow per-frame AI video super-resolution (Real-ESRGAN/Topaz) or force 60fps optical-flow interpolation on documentaries.
 5. **Rights & Reconstruction Integrity**: Only clean/erase watermarks on user-owned or explicitly authorized footage. Label stylized animations/reconstructions (`ANIMATED RECONSTRUCTION`) and never fabricate real historical or scientific footage with AI imagery.
@@ -131,6 +131,7 @@ Ship in the flat episode folder:
 ## Supporting References
 
 - **Tool Routing, CLI Flags & Fallbacks**: [tool-routing.md](tool-routing.md)
+- **Local Music, Arrangement & Vocal Workstations**: [music-preview.md](music-preview.md)
 - **Track A / B / C Detailed Blueprints**: [pipeline-blueprints.md](pipeline-blueprints.md)
 - **Hard QA Checklists & FFmpeg Verification Commands**: [quality-gates.md](quality-gates.md)
 - **Global Environment Diagnostic Script**: [scripts/studio_doctor.sh](scripts/studio_doctor.sh)

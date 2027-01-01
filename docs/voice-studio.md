@@ -49,11 +49,11 @@ flowchart TB
 
 | 层级 | 组件 | 说明 |
 | :--- | :--- | :--- |
-| **运行时隔离** | `uv` + Python `3.12` (`.venv`) | 与系统 Python 隔离 |
-| **TTS 推理框架** | `mlx-audio` + `mlx` | Apple Silicon 原生零拷贝推理，内置 FastAPI 服务 |
-| **英文 G2P** | `misaki[en]` + `spacy` (`en_core_web_sm`) + `num2words` | 英文词性标注与数字读法精准转换 |
-| **STT 词级对齐** | `mlx-whisper` | Apple Silicon GPU 加速，8 秒音频约 3 秒完成词级对齐 |
-| **母带 DSP** | `FFmpeg` + `ffprobe` | Two-Pass 线性 `-14 LUFS` 响度标准 |
+| **运行时隔离** | `uv` + Python `3.12.12` (`.venv`) | 与系统 Python 隔离 |
+| **TTS 推理框架** | `mlx-audio 0.6.11` + `mlx 0.32.5` | Apple Silicon 原生零拷贝推理，内置 FastAPI 服务 |
+| **英文 G2P** | `misaki[en] 0.9.4` + `spacy 3.8.21` (`en_core_web_sm`) + `num2words` | 英文词性标注与数字读法精准转换 |
+| **STT 词级对齐** | `mlx-whisper 0.4.3` | Apple Silicon GPU 加速，8 秒音频约 3 秒完成词级对齐 |
+| **母带 DSP** | `FFmpeg 8.0` + `ffprobe` | Two-Pass 线性 `-14 LUFS` 响度标准 |
 
 ### 模型清单（`config/models.json`）
 
